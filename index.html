@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mancala</title>
+<meta name="claude:search" content="Mancala with Kalah rules on a dark polished-stone board with glowing glass marbles in jewel colours: two rows of six pits and a store at each end. Sow marbles one by one, earn an extra turn when the last one lands in your store, capture by landing in an empty pit. Play four AI opponents or two players on one device.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efece6,#0d0c11);--ink:light-dark(#1b1a20,#f1eff4);--mute:light-dark(#6d6a74,#9b98a3);--panel:light-dark(#ffffff,#17161d);--line:light-dark(#dedad2,#2a2832);--stone:#1f1d26;--stone2:#121117;--pitc:#0b0a0f;--a:#ff7a59;--b:#3cc9b4;--gold:#ffd166}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Sora,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button:disabled{cursor:default}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+h1,h2,h3{font-family:Sora,sans-serif;font-weight:700;letter-spacing:-.03em}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hd{padding:calc(16px + env(safe-area-inset-top)) 0 4px}
+.hd .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.hd h1{margin:0;font-size:clamp(28px,7vw,40px);line-height:1;display:flex;align-items:center;gap:10px}
+.hd h1::before{content:"";width:clamp(22px,5vw,30px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff 0 10%,var(--a) 40%,#8f2f18 100%);box-shadow:0 4px 12px rgba(255,122,89,.45)}
+.hd p{margin:6px 0 0;color:var(--mute);font-size:13px}
+.status{font-size:clamp(15px,4vw,18px);font-weight:700;text-align:right;line-height:1.25;padding:8px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.status small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+</style>
+<header class="hd"><div class="wrap"><div><h1>Mancala</h1><p>Kalah rules · sow, capture, play again</p></div><div class="status" id="status" aria-live="polite"></div></div></header>
+
+<style>
+.arena{padding-top:10px;padding-bottom:6px}
+.store{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-radius:18px;background:var(--panel);border:1px solid var(--line);transition:border-color .2s,box-shadow .2s}
+.store .who{display:flex;align-items:center;gap:12px;font-weight:700}
+.store .who i{width:34px;height:34px;border-radius:50%;flex:none;background:radial-gradient(circle at 32% 28%,#fff 0 9%,var(--pc) 42%,color-mix(in srgb,var(--pc) 45%,#000) 100%)}
+.store .who small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.store b{white-space:nowrap;font-size:30px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;color:var(--pc)}
+.store b span{font-size:13px;color:var(--mute);font-weight:500}
+#storeS{--pc:var(--a)}#storeN{--pc:var(--b)}
+.store.turn{border-color:var(--pc);box-shadow:0 0 0 3px color-mix(in srgb,var(--pc) 22%,transparent)}
+.board{margin:10px 0;padding:clamp(10px,2.4vw,20px);border-radius:clamp(26px,7vw,48px);background:linear-gradient(160deg,#2a2733 0%,var(--stone) 40%,var(--stone2) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 -10px 24px rgba(0,0,0,.45),0 20px 40px rgba(10,8,20,.35);display:grid;grid-template-columns:minmax(0,1.25fr) repeat(6,minmax(0,1fr)) minmax(0,1.25fr);grid-template-rows:auto auto;gap:clamp(6px,1.8vw,14px) clamp(4px,1.4vw,10px);align-items:center}
+.kstore{grid-row:1/3;align-self:stretch;border-radius:999px;background:radial-gradient(120% 70% at 50% 40%,#08070b 0%,var(--pitc) 60%,#1a1820 100%);box-shadow:inset 0 10px 18px rgba(0,0,0,.75),0 1px 0 rgba(255,255,255,.07);position:relative;min-height:124px;transition:box-shadow .2s}
+.kstore.north{box-shadow:inset 0 10px 18px rgba(0,0,0,.75),0 0 0 2px color-mix(in srgb,var(--b) 55%,transparent)}
+.kstore.south{box-shadow:inset 0 10px 18px rgba(0,0,0,.75),0 0 0 2px color-mix(in srgb,var(--a) 55%,transparent)}
+.kstore .seeds{inset:10% 14%}
+.kstore .seeds i{width:30%;height:auto;aspect-ratio:1}
+.kstore .n{position:absolute;left:50%;transform:translateX(-50%);bottom:-8px;min-width:32px;height:26px;padding:0 8px;border-radius:13px;color:#0d0c11;font-size:14px;font-weight:800;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.kstore.south .n{background:var(--a)}.kstore.north .n{background:var(--b);top:-8px;bottom:auto}
+.kstore.hit,.pit.cap{animation:flash .7s ease}
+@keyframes flash{50%{box-shadow:inset 0 6px 12px rgba(0,0,0,.6),0 0 0 4px var(--gold)}}
+.pit{aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 38%,#050407 0%,var(--pitc) 55%,#1d1b24 100%);box-shadow:inset 0 6px 12px rgba(0,0,0,.75),0 1px 0 rgba(255,255,255,.07);position:relative;display:block;width:100%;transition:box-shadow .15s,transform .1s}
+.pit:not(:disabled){cursor:pointer}
+.pit.play.sr{box-shadow:inset 0 6px 12px rgba(0,0,0,.75),0 0 0 2px color-mix(in srgb,var(--a) 60%,transparent)}
+.pit.play.nr{box-shadow:inset 0 6px 12px rgba(0,0,0,.75),0 0 0 2px color-mix(in srgb,var(--b) 60%,transparent)}
+.pit:not(:disabled):hover{transform:translateY(-2px)}
+.pit.drop,.kstore.drop{box-shadow:inset 0 6px 12px rgba(0,0,0,.75),0 0 0 3px var(--gold),0 0 18px rgba(255,209,102,.45)}
+.pit.src{box-shadow:inset 0 6px 12px rgba(0,0,0,.75),0 0 0 3px #fff}
+.pit .n{position:absolute;bottom:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#f1eff4;color:#0d0c11;font-size:11px;font-weight:800;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.pit .n.z{opacity:.35}
+.pit.nr .n{top:-5px;bottom:auto}
+.flip .nr .n,.flip .kstore.north .n{rotate:180deg}
+.seeds{position:absolute;inset:14%}
+.seeds i{position:absolute;width:31%;height:31%;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.9) 0 9%,var(--c) 40%,color-mix(in srgb,var(--c) 40%,#000) 100%);box-shadow:0 2px 3px rgba(0,0,0,.55)}
+.hand{position:absolute;top:-8px;left:50%;transform:translate(-50%,-100%);background:#fff;color:#0d0c11;font-size:11px;font-weight:800;border-radius:10px;padding:2px 8px;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,.4);z-index:2}
+.pit.sr .hand{top:auto;bottom:-8px;transform:translate(-50%,100%)}
+.msg{min-height:26px;text-align:center;color:var(--mute);font-size:14px;margin:6px 0 0}
+.msg b{color:var(--ink)}
+</style>
+<main class="wrap arena">
+  <div class="store" id="storeN"></div>
+  <div class="board" id="board" role="group" aria-label="Awalé board"></div>
+  <div class="store" id="storeS"></div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+</main>
+
+<style>
+.setup{padding-top:10px;padding-bottom:44px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
+.seg button{min-height:44px;border-radius:12px;font-weight:700;font-size:14px;color:var(--mute)}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.bots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+@media(max-width:640px){.bots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bot{text-align:left;padding:12px;border-radius:16px;background:var(--panel);border:1px solid var(--line);display:grid;gap:3px;position:relative}
+.bot.on{border-color:var(--b);box-shadow:0 0 0 3px color-mix(in srgb,var(--b) 22%,transparent)}
+.bot b{font-size:15px;font-weight:700}
+.bot small{color:var(--mute);font-size:12px;line-height:1.35}
+.bot .lv{display:flex;gap:3px;margin:2px 0 4px}
+.bot .lv i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.bot .lv i.f{background:var(--b)}
+.bot .won{position:absolute;top:10px;right:10px;font-size:11px;font-weight:800;color:var(--b)}
+.opts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:4px}
+.first{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:13px}
+.first button{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);font-weight:600;font-size:14px;color:var(--ink)}
+.first button.on{border-color:var(--ink);background:var(--panel)}
+.go{min-height:50px;padding:0 26px;border-radius:14px;background:var(--a);color:#1b0d08;font-weight:800;font-size:15px;box-shadow:0 8px 20px rgba(255,122,89,.35)}
+.go:active{transform:translateY(1px)}
+details{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-size:17px;font-weight:700}
+details ol{padding-left:20px;margin:10px 0 0;font-size:15px;color:var(--ink)}
+details li{margin:6px 0}
+</style>
+<section class="wrap setup" aria-label="Game setup">
+  <div class="seg" role="group" aria-label="Mode"><button id="mBot" data-mode="bot">Play a bot</button><button id="m2p" data-mode="2p">2 players · one device</button></div>
+  <div class="bots" id="bots"></div>
+  <div class="opts"><div class="first" id="first"></div><button class="go" id="newGame">New game</button></div>
+  <details><summary>How to play (Kalah)</summary><ol>
+    <li>Each player owns the six pits on their side and the <b>store</b> on their right. Every pit starts with 4 seeds.</li>
+    <li>On your turn, pick one of your pits and sow its seeds one by one, counter-clockwise: into the next pits, your own store, then the opponent’s pits. You skip the opponent’s store.</li>
+    <li><b>Extra turn:</b> if your last seed lands in your own store, you play again.</li>
+    <li><b>Capture:</b> if your last seed lands in an empty pit on your side, and the pit opposite has seeds, you take both: your last seed and everything opposite go into your store.</li>
+    <li>When one side runs out of seeds, the game ends. Each player adds the seeds left on their own side to their store. Most seeds wins; with 48 seeds, 25 is enough.</li>
+  </ol></details>
+</section>
+
+<script>
+{
+/* ============ engine (Kalah 6×4) ============ */
+// board: 14 numbers. 0..5 South pits (left→right), 6 South store, 7..12 North pits (right→left on screen), 13 North store.
+const STORE=[6,13];
+const ownPit=(p,i)=>i>=p*7&&i<p*7+6;
+const seedsOn=(b,p)=>{let s=0;for(let i=p*7;i<p*7+6;i++)s+=b[i];return s};
+function sow(b,i){ // mutates b; returns {path,last,extra,cap:[pits],took,end}
+  const p=i<6?0:1,skip=STORE[1-p];let n=b[i],j=i;const path=[];b[i]=0;
+  while(n>0){j=(j+1)%14;if(j===skip)continue;b[j]++;n--;path.push(j)}
+  let extra=j===STORE[p],cap=[],took=0;
+  if(!extra&&ownPit(p,j)&&b[j]===1&&b[12-j]>0){took=b[j]+b[12-j];cap=[j,12-j];b[STORE[p]]+=took;b[j]=0;b[12-j]=0}
+  let end=false;
+  if(seedsOn(b,0)===0||seedsOn(b,1)===0){end=true;for(const q of [0,1])for(let k=q*7;k<q*7+6;k++){b[STORE[q]]+=b[k];b[k]=0}}
+  return{path,last:j,extra:extra&&!end,cap,took,end};
+}
+const legal=(b,p)=>{const o=[];for(let i=p*7;i<p*7+6;i++)if(b[i])o.push(i);return o};
+function result(b){return b[6]>b[13]?0:b[13]>b[6]?1:-1}
+
+/* ============ AI ============ */
+function evalB(b,p){return (b[STORE[p]]-b[STORE[1-p]])*10+(seedsOn(b,p)-seedsOn(b,1-p))}
+function search(b,p,depth,alpha,beta,deadline,ctr){
+  if((++ctr.n&2047)===0&&performance.now()>deadline)throw 0;
+  const ms=legal(b,p);
+  if(!ms.length||depth===0)return evalB(b,p);
+  const kids=ms.map(m=>{const c=b.slice();const r=sow(c,m);return[r,c]}).sort((x,y)=>(y[0].extra-x[0].extra)||(y[0].took-x[0].took));
+  let best=-Infinity;
+  for(const[r,c]of kids){
+    let v;
+    if(r.end){const d=c[STORE[p]]-c[STORE[1-p]];v=d>0?10000+d:d<0?-10000+d:0}
+    else v=r.extra?search(c,p,depth-1,alpha,beta,deadline,ctr):-search(c,1-p,depth-1,-beta,-alpha,deadline,ctr);
+    if(v>best)best=v;if(v>alpha)alpha=v;if(alpha>=beta)break;
+  }
+  return best;
+}
+function bestMove(b,p,maxDepth,ms){
+  const moves=legal(b,p);if(moves.length===1)return moves[0];
+  const deadline=performance.now()+ms,ctr={n:0};let best=moves[0];
+  for(let d=1;d<=maxDepth;d++){
+    try{
+      let a=-Infinity,cand=best;
+      for(const m of [best,...moves.filter(x=>x!==best)]){const c=b.slice();const r=sow(c,m);
+        let v;if(r.end){const df=c[STORE[p]]-c[STORE[1-p]];v=df>0?10000+df:df<0?-10000+df:0}
+        else v=r.extra?search(c,p,d-1,a,Infinity,deadline,ctr):-search(c,1-p,d-1,-Infinity,-a,deadline,ctr);
+        if(v>a){a=v;cand=m}}
+      best=cand;
+    }catch(e){break}
+  }
+  return best;
+}
+const BOTS=[
+  {name:'Seedling',lv:1,desc:'Plays a random legal move. A gentle start.',pick:(b,p)=>{const m=legal(b,p);return m[Math.random()*m.length|0]}},
+  {name:'Magpie',lv:2,desc:'Greedy: takes an extra turn or the biggest capture it can see right now.',pick:(b,p)=>{let best=[],top=-1;for(const m of legal(b,p)){const c=b.slice();const r=sow(c,m);const g=(r.extra?5:0)+c[STORE[p]]-b[STORE[p]];if(g>top){top=g;best=[m]}else if(g===top)best.push(m)}return best[Math.random()*best.length|0]}},
+  {name:'Tactician',lv:3,desc:'Looks 4 moves ahead with minimax, chaining its extra turns.',pick:(b,p)=>bestMove(b,p,4,400)},
+  {name:'Grandmaster',lv:4,desc:'Deep alpha-beta search, up to 14 moves ahead. Good luck.',pick:(b,p)=>bestMove(b,p,14,1000)}
+];
+
+/* ============ state ============ */
+const KEY='mancala-kalah-v1';
+let P={mode:'bot',bot:0,first:0,beaten:[false,false,false,false],wins:[0,0,0,0]};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s)P={...P,...s}}catch(e){}
+const saveP=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
+let G=null;
+const $=id=>document.getElementById(id);
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait=ms=>new Promise(r=>setTimeout(r,reduced?Math.min(ms,60):ms));
+const SEED_MS=380;
+const names=()=>P.mode==='bot'?['You',BOTS[P.bot].name]:['Player 1','Player 2'];
+
+function newGame(){
+  G={b:[4,4,4,4,4,4,0,4,4,4,4,4,4,0],turn:P.first,busy:false,last:-1,end:null,mode:P.mode,bot:P.bot,moves:0};
+  $('msg').innerHTML=P.mode==='bot'?`You play the bottom row against <b>${BOTS[P.bot].name}</b>.`:'Player 1 plays the bottom row, Player 2 the top row.';
+  render();setup();
+  if(isBotTurn())botMove();
+}
+const isBotTurn=()=>G&&!G.end&&G.mode==='bot'&&G.turn===1;
+
+/* ============ seeds drawing ============ */
+const SPOTS=[[50,50],[30,38],[68,36],[36,68],[66,66],[50,24],[50,78],[22,55],[78,52],[34,22],[68,20],[24,32],[78,74],[30,82],[60,48],[42,48]];
+const TONES=['#ff7a59','#3cc9b4','#ffd166','#9b7bff','#5aa9ff','#ff5d8f','#7ee081'];
+const SSPOTS=Array.from({length:30},(_,k)=>[30+((k*37)%41),8+((k*53)%85)]);
+function seedsHTML(n,pit,store){
+  const sp=store?SSPOTS:SPOTS;const k=Math.min(n,sp.length);let h='';
+  for(let s=0;s<k;s++){const [x,y]=sp[s];const t=TONES[(pit*7+s*3)%TONES.length];h+=`<i style="left:${x}%;top:${y}%;--c:${t}"></i>`}
+  return h;
+}
+
+/* ============ render ============ */
+function render(hl={}){
+  const b=G.b,nm=names(),moves=G.end||G.busy||isBotTurn()?[]:legal(b,G.turn);
+  const cls=i=>(hl.drop===i?' drop':'')+(hl.src===i?' src':'')+(hl.cap&&hl.cap.includes(i)?' cap':'');
+  const hand=i=>hl.src===i&&hl.left>0?`<span class="hand">${hl.left} in hand</span>`:'';
+  const pitBtn=(i,row)=>{const own=i<7?0:1,can=moves.includes(i);
+    return `<button class="pit ${row}${can?' play':''}${cls(i)}" style="grid-row:${row==='nr'?1:2};grid-column:${row==='nr'?13-i+1:i+2}" data-pit="${i}" ${can?'':'disabled'} aria-label="${nm[own]} pit ${own?13-i:i+1}, ${b[i]} seed${b[i]===1?'':'s'}"><span class="seeds">${seedsHTML(b[i],i)}</span><span class="n${b[i]?'':' z'}">${b[i]}</span>${hand(i)}</button>`};
+  const store=(i,side)=>`<div class="kstore ${side}${cls(i)}" style="grid-column:${side==='north'?1:8}" aria-label="${nm[i===6?0:1]} store, ${b[i]} seeds"><span class="seeds">${seedsHTML(b[i],i,true)}</span><span class="n">${b[i]}</span></div>`;
+  $('board').className='board'+(G.mode==='2p'?' flip':'');
+  $('board').innerHTML=store(13,'north')+[12,11,10,9,8,7].map(i=>pitBtn(i,'nr')).join('')+[0,1,2,3,4,5].map(i=>pitBtn(i,'sr')).join('')+store(6,'south');
+  const st=(p,id)=>{$(id).className='store'+(G.turn===p&&!G.end?' turn':'');$(id).innerHTML=`<div class="who"><i></i><div>${nm[p]}<small>${p?'Top row':'Bottom row'}${G.mode==='bot'&&p===1?` · bot level ${BOTS[G.bot].lv}`:''}</small></div></div><b>${b[STORE[p]]}<span> seeds</span></b>`};
+  st(1,'storeN');st(0,'storeS');
+  if(G.end){const w=G.end.winner;$('status').innerHTML=w<0?`Draw<small>24–24</small>`:`${nm[w]} ${w===0&&G.mode==='bot'?'win':'wins'}<small>${G.b[6]}–${G.b[13]}</small>`}
+  else $('status').innerHTML=`${isBotTurn()?BOTS[G.bot].name+(G.busy?' is playing…':' is thinking…'):nm[G.turn]+(G.mode==='bot'&&G.turn===0?'r turn':'’s turn')}<small>Move ${G.moves+1}</small>`;
+}
+function setup(){
+  $('mBot').classList.toggle('on',P.mode==='bot');$('m2p').classList.toggle('on',P.mode==='2p');
+  $('bots').style.display=P.mode==='bot'?'':'none';
+  $('bots').innerHTML=BOTS.map((bt,i)=>`<button class="bot${P.bot===i?' on':''}" data-bot="${i}" aria-pressed="${P.bot===i}"><b>${bt.name}</b><span class="lv">${[1,2,3,4].map(k=>`<i class="${k<=bt.lv?'f':''}"></i>`).join('')}</span><small>${bt.desc}</small>${P.beaten[i]?`<span class="won">Beaten ×${P.wins[i]}</span>`:''}</button>`).join('');
+  const fl=P.mode==='bot'?['You first','Bot first']:['Player 1 first','Player 2 first'];
+  $('first').innerHTML=`<span>Start:</span>${fl.map((l,i)=>`<button class="${P.first===i?'on':''}" data-first="${i}">${l}</button>`).join('')}`;
+}
+
+/* ============ moves ============ */
+async function doMove(i){
+  if(!G||G.end||G.busy)return;
+  if(!legal(G.b,G.turn).includes(i))return;
+  G.busy=true;const p=G.turn,nm=names(),you=G.mode==='bot'&&p===0,vb=(a,b2)=>you?a:b2;
+  const before=G.b.slice(),after=before.slice(),res=sow(after,i);
+  // animate: lift the seeds, then drop them one by one
+  const view=before.slice();const n=view[i];view[i]=0;G.b=view;
+  $('msg').innerHTML=`<b>${nm[p]}</b> ${vb('pick','picks')} up ${n} seed${n>1?'s':''}…`;
+  render({src:i,left:n});await wait(SEED_MS+150);
+  let left=n;
+  for(const j of res.path){view[j]++;left--;render({src:i,left,drop:j});await wait(SEED_MS)}
+  G.moves++;
+  if(res.cap.length){
+    $('msg').innerHTML=`<b>${nm[p]}</b> ${vb('capture','captures')} <b>${res.took}</b> seed${res.took>1?'s':''}!`;
+    render({cap:res.cap});await wait(800);
+  }
+  G.b=after;
+  if(res.end){
+    G.end={winner:result(after)};finish();
+  }else if(res.extra){
+    $('msg').innerHTML=`Last seed in the store: <b>${nm[p]}</b> ${G.mode==='bot'&&p===0?'play':'plays'} again!`;
+    render({drop:STORE[p]});
+  }else{
+    if(!res.cap.length)$('msg').innerHTML=`<b>${nm[p]}</b> sowed ${n} seed${n>1?'s':''}.`;
+    G.turn=1-p;
+  }
+  G.busy=false;render(res.extra?{drop:STORE[p]}:{});
+  if(isBotTurn())botMove();
+}
+async function botMove(){
+  render();await wait(700);
+  await new Promise(r=>setTimeout(r,30));
+  const m=BOTS[G.bot].pick(G.b.slice(),1);
+  await doMove(m);
+}
+function finish(){
+  const w=G.end.winner;
+  if(G.mode==='bot'&&w===0){P.beaten[G.bot]=true;P.wins[G.bot]++;saveP();setup()}
+  const nm=names();
+  $('msg').innerHTML='Game over: seeds left on each side go to their owner’s store. '+(w<0?'A draw: 24 seeds each.':G.mode==='bot'?(w===0?`You beat <b>${BOTS[G.bot].name}</b>!${G.bot<3?' Try the next bot.':' Impressive.'}`:`<b>${BOTS[G.bot].name}</b> wins this one. Try again?`):`<b>${nm[w]}</b> wins!`);
+}
+
+/* ============ events ============ */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.pit!==undefined){doMove(+t.dataset.pit);return}
+  if(t.dataset.mode){P.mode=t.dataset.mode;saveP();newGame();return}
+  if(t.dataset.bot!==undefined){P.bot=+t.dataset.bot;saveP();newGame();return}
+  if(t.dataset.first!==undefined){P.first=+t.dataset.first;saveP();newGame();return}
+  if(t.id==='newGame')newGame();
+});
+window.__AW={sow,legal,result,BOTS,bestMove,get G(){return G},newGame,doMove,get P(){return P}};
+newGame();
+}
+</script>
+</body>
+</html>
